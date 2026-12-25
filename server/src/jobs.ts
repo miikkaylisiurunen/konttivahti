@@ -18,6 +18,8 @@ export function startJobs(ctx: AppContext): Jobs {
     }),
   );
 
+  logger.info({ schedule: ctx.env.SCAN_SCHEDULE }, 'Scheduled container scans');
+
   tasks.push(
     cron.schedule(ctx.env.SESSION_CLEANUP_SCHEDULE, () => {
       try {

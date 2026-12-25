@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import { z } from 'zod';
 import cron from 'node-cron';
 import 'dotenv/config';
@@ -10,7 +11,7 @@ const Env = z.object({
   DATABASE_PATH: z.string().min(1),
   SCAN_SCHEDULE: z
     .string()
-    .default('0 */6 * * *')
+    .default(() => `${randomInt(0, 60)} */6 * * *`)
     .refine((val) => cron.validate(val)),
   DOCKER_HOST: z.string().min(1).optional(),
   DOCKER_SOCKET: z.string().default('/var/run/docker.sock'),

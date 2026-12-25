@@ -92,7 +92,9 @@ Update checks run on the schedule defined by the `SCAN_SCHEDULE` environment var
 ### Scan schedule
 
 Environment variable: `SCAN_SCHEDULE`  
-Default: `0 */6 * * *`
+Default: Every six hours
+
+If `SCAN_SCHEDULE` is not set, Konttivahti adds a little jitter to the default schedule by choosing a random minute at startup.
 
 Controls how often Konttivahti scans tracked containers for available image updates. The value must be a standard cron expression. The default runs every six hours, which is a sensible balance for most environments. Running scans too frequently can increase load on image registries and may hit rate limits, especially when monitoring many containers.
 
