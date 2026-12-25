@@ -1,3 +1,4 @@
+import { ContainersProvider } from './contexts/ContainersContext';
 import { Login } from './pages/Login';
 import { LoadingScreen } from './components/LoadingScreen';
 import { useAuth } from './hooks/useAuth';
@@ -18,7 +19,9 @@ function AppLayout({ onLogout }: AppLayoutProps) {
     <div className="min-h-screen bg-surface-0 text-foreground">
       <div className="mx-auto max-w-6xl p-4 sm:p-6">
         <AppHeader onLogout={onLogout} />
-        <Outlet />
+        <ContainersProvider>
+          <Outlet />
+        </ContainersProvider>
       </div>
     </div>
   );

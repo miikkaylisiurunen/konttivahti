@@ -9,7 +9,6 @@ export function HomePage() {
   const {
     containers,
     scan,
-    isLoading: containersLoading,
     isScanStarting,
     hasLoadedOnce,
     error: containersError,
@@ -28,16 +27,21 @@ export function HomePage() {
     });
   };
 
-  if (containersLoading && !hasLoadedOnce) {
+  if (!hasLoadedOnce && !containersError) {
     return <LoadingScreen text="Loading containers..." />;
   }
 
-  if (containersError) {
+  if (containersError && !hasLoadedOnce) {
     return <RetryErrorState message={containersError} onRetry={refetch} />;
   }
 
   return (
     <>
+      {containersError && (
+        <p className="text-sm text-foreground-muted">
+          Unable to refresh containers. Showing the last known status.
+        </p>
+      )}
       <SummaryCards containers={containers} />
       <ContainersTable
         containers={containers}
