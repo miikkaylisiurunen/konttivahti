@@ -153,6 +153,8 @@ export function ContainerTableProvider({ containers, children }: ContainerTableP
   }, [currentPage, totalPages]);
 
   const handleSort = (key: ColumnKey) => {
+    setCurrentPage(1);
+
     if (sortKey === key) {
       setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc');
       return;
@@ -169,7 +171,13 @@ export function ContainerTableProvider({ containers, children }: ContainerTableP
 
   const handleSettingsChange = (nextSettings: TableSettings) => {
     setSettings(nextSettings);
-    setCurrentPage(1);
+
+    if (
+      nextSettings.statusFilters !== settings.statusFilters ||
+      nextSettings.itemsPerPage !== settings.itemsPerPage
+    ) {
+      setCurrentPage(1);
+    }
   };
 
   const handlePrevious = () => {
