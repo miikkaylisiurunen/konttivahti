@@ -18,11 +18,27 @@ function main() {
   ctx.db.runMigrations();
 
   const app = createApp(ctx);
-  app.listen(env.PORT, () => {
+  const server = app.listen(env.PORT, () => {
     logger.info({ port: env.PORT }, 'Server listening');
   });
 
-  startJobs(ctx);
+  const jobs = startJobs(ctx);
+  let shuttingDown = false;
+
+  function shutdown(signal: NodeJS.Signals) {
+    if (shuttingDown) return;
+    shuttingDown = true;
+
+    logger.info({ signal }, 'Shutting down server');
+    jobs.stop();
+    server.close(() => {
+      ctx.db.close();
+      process.exit(0);
+    });
+  }
+
+  process.on('SIGTERM', shutdown);
+  process.on('SIGINT', shutdown);
 }
 
 main();
