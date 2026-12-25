@@ -44,13 +44,15 @@ function useContainerStatus() {
     const onVisibilityChange = () => void refetch();
 
     void refetch();
-    const interval = setInterval(() => void refetch(), 10000);
     document.addEventListener('visibilitychange', onVisibilityChange);
-    return () => {
-      clearInterval(interval);
-      document.removeEventListener('visibilitychange', onVisibilityChange);
-    };
+    return () => document.removeEventListener('visibilitychange', onVisibilityChange);
   }, [refetch]);
+
+  const pollInterval = scan?.isScanning ? 2000 : 10000;
+  useEffect(() => {
+    const interval = setInterval(refetch, pollInterval);
+    return () => clearInterval(interval);
+  }, [refetch, pollInterval]);
 
   const scanNow = useCallback(async () => {
     setIsScanStarting(true);
