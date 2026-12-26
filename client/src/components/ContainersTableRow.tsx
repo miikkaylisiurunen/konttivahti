@@ -94,7 +94,7 @@ function DateCell({ isVisible, value, format }: DateCellProps) {
     }, 30000);
 
     return () => clearInterval(interval);
-  }, [format, isVisible]);
+  }, [format, isVisible, value]);
 
   return (
     <BaseCell isVisible={isVisible} title={formatContainerDate(value, 'iso')}>
