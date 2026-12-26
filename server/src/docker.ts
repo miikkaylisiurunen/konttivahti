@@ -35,5 +35,5 @@ export function getDockerOptions(env: DockerEnv): Docker.DockerOptions {
 }
 
 export function createDockerClient(env: DockerEnv): Docker {
-  return new Dockerode(getDockerOptions(env));
+  return new Dockerode({ ...getDockerOptions(env), timeout: 10000 });
 }

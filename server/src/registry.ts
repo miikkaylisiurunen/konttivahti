@@ -1,5 +1,7 @@
 import { RegistryToken } from './types';
 
+const REGISTRY_TIMEOUT_MS = 30000;
+
 interface CachedToken {
   token: string;
   expiresAt: number;
@@ -62,7 +64,9 @@ async function getRegistryToken(probeRes: Response, cacheKey: string): Promise<s
     tokenUrl.searchParams.set('scope', authParams.scope);
   }
 
-  const tokenRes = await fetch(tokenUrl.toString());
+  const tokenRes = await fetch(tokenUrl.toString(), {
+    signal: AbortSignal.timeout(REGISTRY_TIMEOUT_MS),
+  });
   if (!tokenRes.ok) {
     throw new Error(`Token fetch failed: ${tokenRes.status}`);
   }
@@ -98,6 +102,7 @@ export async function getRegistryDigest(
   const head = (token?: string) =>
     fetch(url, {
       method: 'HEAD',
+      signal: AbortSignal.timeout(REGISTRY_TIMEOUT_MS),
       headers: token ? { Accept: accept, Authorization: `Bearer ${token}` } : { Accept: accept },
     });
 

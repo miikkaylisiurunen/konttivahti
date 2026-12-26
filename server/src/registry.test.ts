@@ -136,8 +136,11 @@ describe('getRegistryDigest', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     await expect(getRegistryDigest(registry, 'team/app', 'latest')).resolves.toBe('sha256:remote');
+    expect(fetchMock.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal);
+    expect(fetchMock.mock.calls[1][1].signal).toBeInstanceOf(AbortSignal);
     expect(fetchMock).toHaveBeenLastCalledWith(`${registry}/v2/team/app/manifests/latest`, {
       method: 'HEAD',
+      signal: expect.any(AbortSignal),
       headers: expect.objectContaining({ Authorization: 'Bearer test' }),
     });
   });
