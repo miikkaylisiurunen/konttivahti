@@ -8,7 +8,7 @@ on:
     branches: [main]
 
 jobs:
-  build-client:
+  build-and-test:
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
@@ -22,39 +22,8 @@ jobs:
           cache: true
           require-lockfile: true
 
-      - name: Build client
-        run: pnpm --filter konttivahti-client run build
+      - name: Build
+        run: pnpm run build
 
-  build-server:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-
-    steps:
-      - uses: actions/checkout@v6
-
-      - name: Setup pnpm
-        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
-        with:
-          runtime: node@24
-          cache: true
-          require-lockfile: true
-
-      - name: Build server
-        run: pnpm --filter konttivahti-server run build
-
-  test-server:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-
-    steps:
-      - uses: actions/checkout@v6
-
-      - name: Setup pnpm
-        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
-        with:
-          runtime: node@24
-          cache: true
-          require-lockfile: true
-
-      - name: Test server
-        run: pnpm --filter konttivahti-server run test
+      - name: Test
+        run: pnpm run test
