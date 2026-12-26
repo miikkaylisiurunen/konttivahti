@@ -184,8 +184,7 @@ export class DB {
       `,
     );
     const row = stmt.get(registry, image, tag, trackedTag, requestedDigest) as
-      | DbContainer
-      | undefined;
+      DbContainer | undefined;
     return row ?? null;
   }
 
