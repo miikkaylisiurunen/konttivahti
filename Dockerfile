@@ -1,4 +1,6 @@
-FROM node:24.14-slim AS web-builder
+ARG NODE_TAG=24.24.0-slim
+
+FROM node:${NODE_TAG} AS web-builder
 
 WORKDIR /app/web
 
@@ -8,7 +10,7 @@ RUN npm ci
 COPY client/ ./
 RUN npm run build
 
-FROM node:24.14-slim AS server-builder
+FROM node:${NODE_TAG} AS server-builder
 
 WORKDIR /app
 
@@ -20,7 +22,7 @@ COPY server/src ./src
 
 RUN npm run build
 
-FROM node:24.14-slim AS shoutrrr-downloader
+FROM node:${NODE_TAG} AS shoutrrr-downloader
 
 ARG TARGETARCH
 
@@ -42,7 +44,7 @@ RUN set -eux \
   && chmod +x /usr/local/bin/shoutrrr \
   && rm /tmp/shoutrrr.tar.gz
 
-FROM node:24.14-slim AS production
+FROM node:${NODE_TAG} AS production
 
 WORKDIR /app
 
