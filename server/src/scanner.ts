@@ -8,6 +8,11 @@ const logger = getLogger('Scanner');
 
 const TRUTHY_LABEL_VALUES = new Set(['1', 'true', 'yes', 'on']);
 
+// @types/dockerode omits Identity from ImageInspectInfo
+interface ImageInspection extends Docker.ImageInspectInfo {
+  Identity?: { Build?: unknown[]; Pull?: unknown[] };
+}
+
 interface ParsedImage {
   registry: string;
   image: string;
@@ -110,6 +115,29 @@ function parseDateToMs(value?: string): number | null {
   return parsed.getTime();
 }
 
+/**
+ * Docker's classic image store does not assign repository digests to local builds.
+ * The containerd image store assigns digests to local builds.
+ */
+function isLocalImage(image: ImageInspection, imageName: string) {
+  let localDigest: string | null = null;
+  for (const repoDigest of image.RepoDigests ?? []) {
+    if (!repoDigest.includes(`${imageName}@`)) continue;
+
+    const parts = repoDigest.split('@');
+    if (parts.length === 2) {
+      localDigest = parts[1] || null;
+      break;
+    }
+  }
+
+  const buildCount = image.Identity?.Build?.length ?? 0;
+  const pullCount = image.Identity?.Pull?.length ?? 0;
+  const isLocal = !localDigest || (buildCount > 0 && pullCount === 0);
+
+  return { isLocal, localDigest };
+}
+
 async function checkContainer(
   ctx: AppContext,
   containerInfo: Docker.ContainerInfo,
@@ -155,24 +183,13 @@ async function checkContainer(
   const imageInspect = await ctx.docker.getImage(inspect.Image).inspect();
   const createdAt = parseDateToMs(imageInspect.Created);
 
-  const repoDigests = imageInspect.RepoDigests || [];
+  const { isLocal, localDigest } = isLocalImage(imageInspect, parsed.image);
 
-  let localDigest: string | null = null;
-  for (const repoDigest of repoDigests) {
-    if (repoDigest.includes(`${parsed.image}@`)) {
-      const parts = repoDigest.split('@');
-      if (parts.length === 2) {
-        localDigest = parts[1];
-        break;
-      }
-    }
-  }
-
-  if (!localDigest) {
+  if (isLocal) {
     const now = Date.now();
     logger.info(
       { ...imageLog, durationMs: Date.now() - checkStartedAt },
-      'Image has no repo digest and might be built locally or pulled without digest',
+      'Image appears to be local. Skipping registry check',
     );
     ctx.db.upsertContainer({
       name,
