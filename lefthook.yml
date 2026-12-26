@@ -1,0 +1,30 @@
+pre-commit:
+  parallel: true
+  commands:
+    client-eslint:
+      root: client/
+      glob: '*.{js,mjs,cjs,ts,mts,tsx}'
+      run: pnpm exec eslint --max-warnings=0 {staged_files}
+
+    client-prettier:
+      root: client/
+      run: pnpm exec prettier --check --ignore-unknown {staged_files}
+
+    server-eslint:
+      root: server/
+      glob: '*.{js,mjs,cjs,ts,mts}'
+      run: pnpm exec eslint --max-warnings=0 {staged_files}
+
+    server-prettier:
+      root: server/
+      run: pnpm exec prettier --check --ignore-unknown {staged_files}
+
+commit-msg:
+  commands:
+    commitlint:
+      run: pnpm exec commitlint --edit {1}
+
+pre-push:
+  commands:
+    typecheck:
+      run: pnpm run typecheck

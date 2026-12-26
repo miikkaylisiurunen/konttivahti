@@ -7,8 +7,14 @@
     "dev:client": "pnpm --filter konttivahti-client run dev",
     "dev:server": "pnpm --filter konttivahti-server run dev",
     "build": "pnpm -r run build",
+    "typecheck": "pnpm -r run typecheck",
     "test": "pnpm -r run test",
     "lint": "pnpm -r run lint",
     "format": "pnpm -r run format"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
+    "lefthook": "^2.3.3"
   }
 }

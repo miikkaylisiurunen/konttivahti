@@ -16,5 +16,6 @@ allowBuilds:
   better-sqlite3: true
   cpu-features: false
   esbuild: false
+  lefthook: true
   protobufjs: false
   ssh2: false
