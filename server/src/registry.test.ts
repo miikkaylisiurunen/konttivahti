@@ -1,5 +1,6 @@
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import { getDockerHubDigest, getRegistryDigest, parseWWWAuthenticate } from './registry';
+import { RegistryToken } from './types';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -101,45 +102,92 @@ describe('parseWWWAuthenticate', () => {
 
 describe('getRegistryDigest', () => {
   it('requests the manifest for the supplied tag', async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(new Response(null, { status: 200 }))
-      .mockResolvedValueOnce(
-        new Response(null, {
-          status: 200,
-          headers: { 'Docker-Content-Digest': 'sha256:remote-17' },
-        }),
-      );
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      new Response(null, {
+        status: 200,
+        headers: { 'Docker-Content-Digest': 'sha256:remote-17' },
+      }),
+    );
     vi.stubGlobal('fetch', fetchMock);
 
     await expect(getRegistryDigest('https://registry.example.com', 'team/app', '17')).resolves.toBe(
       'sha256:remote-17',
     );
 
-    expect(fetchMock).toHaveBeenNthCalledWith(
-      1,
+    expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
       'https://registry.example.com/v2/team/app/manifests/17',
-      expect.any(Object),
+      expect.objectContaining({ method: 'HEAD' }),
     );
-    expect(fetchMock).toHaveBeenNthCalledWith(
-      2,
-      'https://registry.example.com/v2/team/app/manifests/17',
-      expect.any(Object),
-    );
+  });
+
+  const challenge = new Response(null, {
+    status: 401,
+    headers: { 'www-authenticate': 'Bearer realm="https://auth.example.com/token"' },
+  });
+  const manifest = new Response(null, { headers: { 'Docker-Content-Digest': 'sha256:remote' } });
+
+  it('uses the bearer token after an authentication challenge', async () => {
+    const registry = 'https://registry.example.com';
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(challenge)
+      .mockResolvedValueOnce(Response.json({ token: 'test' }))
+      .mockResolvedValueOnce(manifest);
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(getRegistryDigest(registry, 'team/app', 'latest')).resolves.toBe('sha256:remote');
+    expect(fetchMock).toHaveBeenLastCalledWith(`${registry}/v2/team/app/manifests/latest`, {
+      method: 'HEAD',
+      headers: expect.objectContaining({ Authorization: 'Bearer test' }),
+    });
+  });
+
+  async function setupCachedToken(tag: string) {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(challenge)
+      .mockResolvedValueOnce(Response.json({ token: 'old' }))
+      .mockResolvedValueOnce(manifest);
+    vi.stubGlobal('fetch', fetchMock);
+    await getRegistryDigest('https://registry.example.com', 'team/app', tag);
+    return fetchMock.mockClear();
+  }
+
+  it('refreshes a rejected cached token', async () => {
+    const fetchMock = await setupCachedToken('refresh');
+    fetchMock
+      .mockResolvedValueOnce(challenge)
+      .mockResolvedValueOnce(Response.json({ token: 'new' }))
+      .mockResolvedValueOnce(manifest);
+
+    const digest = await getRegistryDigest('https://registry.example.com', 'team/app', 'refresh');
+    expect(digest).toBe('sha256:remote');
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe('Bearer old');
+    expect(fetchMock.mock.calls[2][1].headers.Authorization).toBe('Bearer new');
+  });
+
+  it('stops when the fresh token is also rejected', async () => {
+    const fetchMock = await setupCachedToken('rejected');
+    fetchMock
+      .mockResolvedValueOnce(challenge)
+      .mockResolvedValueOnce(Response.json({ token: 'new' }))
+      .mockResolvedValueOnce(challenge);
+
+    await expect(
+      getRegistryDigest('https://registry.example.com', 'team/app', 'rejected'),
+    ).rejects.toThrow('Registry API error: 401');
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 });
 
 describe('getDockerHubDigest', () => {
   it('uses Docker Hub library namespace and supplied tag', async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(new Response(null, { status: 200 }))
-      .mockResolvedValueOnce(
-        new Response(null, {
-          status: 200,
-          headers: { 'Docker-Content-Digest': 'sha256:postgres-17' },
-        }),
-      );
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      new Response(null, {
+        status: 200,
+        headers: { 'Docker-Content-Digest': 'sha256:postgres-17' },
+      }),
+    );
     vi.stubGlobal('fetch', fetchMock);
 
     await expect(getDockerHubDigest('postgres', '17')).resolves.toBe('sha256:postgres-17');
@@ -149,5 +197,12 @@ describe('getDockerHubDigest', () => {
       'https://registry-1.docker.io/v2/library/postgres/manifests/17',
       expect.any(Object),
     );
+  });
+});
+
+describe('RegistryToken', () => {
+  it('uses the supplied token lifetime or defaults to 60 seconds', () => {
+    expect(RegistryToken.parse({ token: 'test', expires_in: 300 }).expires_in).toBe(300);
+    expect(RegistryToken.parse({ token: 'test' }).expires_in).toBe(60);
   });
 });

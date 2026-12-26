@@ -36,33 +36,14 @@ export function parseWWWAuthenticate(header: string): WWWAuthenticate | null {
   };
 }
 
-async function getRegistryToken(
-  registryUrl: string,
-  image: string,
-  tag: string,
-): Promise<string | null> {
-  const cacheKey = `${registryUrl}:${image}:${tag}`;
-  const cached = tokenCache.get(cacheKey);
+const accept = [
+  'application/vnd.oci.image.index.v1+json',
+  'application/vnd.docker.distribution.manifest.list.v2+json',
+  'application/vnd.oci.image.manifest.v1+json',
+  'application/vnd.docker.distribution.manifest.v2+json',
+].join(', ');
 
-  if (cached && cached.expiresAt > Date.now()) {
-    return cached.token;
-  }
-
-  const probeRes = await fetch(`${registryUrl}/v2/${image}/manifests/${tag}`, {
-    headers: {
-      Accept:
-        'application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.index.v1+json',
-    },
-  });
-
-  if (probeRes.ok) {
-    return null;
-  }
-
-  if (probeRes.status !== 401) {
-    throw new Error(`Unexpected response status: ${probeRes.status}`);
-  }
-
+async function getRegistryToken(probeRes: Response, cacheKey: string): Promise<string> {
   const wwwAuth = probeRes.headers.get('www-authenticate');
   if (!wwwAuth) {
     throw new Error('No www-authenticate header in 401 response');
@@ -100,7 +81,7 @@ async function getRegistryToken(
 
   tokenCache.set(cacheKey, {
     token,
-    expiresAt: Date.now() + 240 * 1000,
+    expiresAt: Date.now() + tokenData.expires_in * 1000,
   });
 
   return token;
@@ -111,21 +92,23 @@ export async function getRegistryDigest(
   image: string,
   tag: string,
 ): Promise<string> {
-  const token = await getRegistryToken(registryUrl, image, tag);
+  const cacheKey = `${registryUrl}:${image}:${tag}`;
+  const cached = tokenCache.get(cacheKey);
+  const url = `${registryUrl}/v2/${image}/manifests/${tag}`;
+  const head = (token?: string) =>
+    fetch(url, {
+      method: 'HEAD',
+      headers: token ? { Accept: accept, Authorization: `Bearer ${token}` } : { Accept: accept },
+    });
 
-  const headers: Record<string, string> = {
-    Accept:
-      'application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.v2+json',
-  };
-
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
+  const token = cached && cached.expiresAt > Date.now() ? cached.token : undefined;
+  let manifestRes = await head(token);
+  if (manifestRes.status === 401) {
+    tokenCache.delete(cacheKey);
+    const bearer = await getRegistryToken(manifestRes, cacheKey);
+    manifestRes = await head(bearer);
+    if (manifestRes.status === 401) tokenCache.delete(cacheKey);
   }
-
-  const manifestRes = await fetch(`${registryUrl}/v2/${image}/manifests/${tag}`, {
-    headers,
-  });
-
   if (!manifestRes.ok) {
     throw new Error(`Registry API error: ${manifestRes.status}`);
   }

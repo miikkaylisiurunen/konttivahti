@@ -49,6 +49,7 @@ export type AuthCredentials = z.infer<typeof AuthCredentials>;
 export const RegistryToken = z.object({
   token: z.string().optional(),
   access_token: z.string().optional(),
+  expires_in: z.number().nonnegative().default(60),
 });
 export type RegistryToken = z.infer<typeof RegistryToken>;
 
