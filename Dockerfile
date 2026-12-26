@@ -1,26 +1,26 @@
 ARG NODE_TAG=24.24.0-slim
+ARG PNPM_VERSION=12.30.1
 
-FROM node:${NODE_TAG} AS web-builder
+FROM ghcr.io/pnpm/pnpm:${PNPM_VERSION} AS pnpm
 
-WORKDIR /app/web
-
-COPY client/package*.json ./
-RUN npm ci
-
-COPY client/ ./
-RUN npm run build
-
-FROM node:${NODE_TAG} AS server-builder
+FROM node:${NODE_TAG} AS build
+COPY --from=pnpm /opt/pnpm /opt/pnpm
+ENV PATH="/opt/pnpm:${PATH}"
 
 WORKDIR /app
 
-COPY server/package*.json ./
-RUN npm ci
+COPY pnpm-lock.yaml pnpm-workspace.yaml ./
+RUN pnpm fetch
 
-COPY server/tsconfig.json ./
-COPY server/src ./src
+COPY package.json ./
+COPY client/package.json ./client/
+COPY server/package.json ./server/
+RUN pnpm install --offline --frozen-lockfile
 
-RUN npm run build
+COPY client/ ./client/
+COPY server/ ./server/
+RUN pnpm run build
+RUN pnpm deploy --filter=konttivahti-server --prod --frozen-lockfile /prod/server
 
 FROM node:${NODE_TAG} AS shoutrrr-downloader
 
@@ -53,18 +53,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
   && rm -rf /var/lib/apt/lists/*
 
-COPY server/package*.json ./
-
-RUN npm ci --omit=dev && \
-    npm cache clean --force
-
 COPY --from=shoutrrr-downloader /usr/local/bin/shoutrrr /usr/local/bin/shoutrrr
 ENV SHOUTRRR_BINARY=/usr/local/bin/shoutrrr
 
-COPY --from=server-builder /app/dist ./dist
-COPY server/migrations ./migrations
-
-COPY --from=web-builder /app/web/dist ./public
+COPY --from=build /prod/server/ ./
+COPY --from=build /app/client/dist ./public
 
 RUN mkdir -p /data
 ENV DATABASE_PATH=/data/konttivahti.db
